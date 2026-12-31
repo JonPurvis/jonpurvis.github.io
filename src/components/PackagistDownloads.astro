@@ -4,12 +4,22 @@
 
 <script is:inline>
   (() => {
-    const EXTRA_PACKAGES = ['pestphp/pest-plugin-profanity'];
+    const EXTRA_PACKAGES = ['pestphp/pest-plugin-profanity', 'saloonphp/lawman'];
     const STORAGE_KEY = 'packagist-downloads-total';
     const PACKAGE_STORAGE_KEY = 'packagist-downloads-by-package';
     const REFRESH_MS = 60 * 60 * 1000;
 
     const formatCount = (n) => n.toLocaleString('en-GB');
+
+    /** An element can list several package names when a project has moved namespace. */
+    const packageNames = (el) =>
+      (el?.getAttribute('data-packagist-package') || '').split(' ').filter(Boolean);
+
+    const combinedCount = (el, counts) =>
+      packageNames(el).reduce(
+        (sum, name) => sum + (Number.isFinite(counts[name]) ? counts[name] : 0),
+        0,
+      );
 
     const setTotal = (total) => {
       document.querySelectorAll('[data-packagist-downloads]').forEach((el) => {
@@ -26,14 +36,8 @@
       document.querySelectorAll('.project-list').forEach((list) => {
         const items = [...list.querySelectorAll(':scope > .project-item')];
         items.sort((a, b) => {
-          const aName = a
-            .querySelector('[data-packagist-package]')
-            ?.getAttribute('data-packagist-package');
-          const bName = b
-            .querySelector('[data-packagist-package]')
-            ?.getAttribute('data-packagist-package');
-          const aCount = aName && Number.isFinite(counts[aName]) ? counts[aName] : -1;
-          const bCount = bName && Number.isFinite(counts[bName]) ? counts[bName] : -1;
+          const aCount = combinedCount(a.querySelector('[data-packagist-package]'), counts);
+          const bCount = combinedCount(b.querySelector('[data-packagist-package]'), counts);
           return bCount - aCount;
         });
         items.forEach((item) => list.appendChild(item));
@@ -42,9 +46,8 @@
 
     const setPackageCounts = (counts) => {
       document.querySelectorAll('[data-packagist-package]').forEach((el) => {
-        const name = el.getAttribute('data-packagist-package');
-        const total = name ? counts[name] : undefined;
-        if (!Number.isFinite(total) || total <= 0) return;
+        const total = combinedCount(el, counts);
+        if (total <= 0) return;
         const countEl = el.querySelector('[data-packagist-package-count]');
         if (countEl) countEl.textContent = formatCount(total);
         el.hidden = false;
@@ -85,9 +88,7 @@
     };
 
     const packageNamesOnPage = () =>
-      [...document.querySelectorAll('[data-packagist-package]')]
-        .map((el) => el.getAttribute('data-packagist-package'))
-        .filter(Boolean);
+      [...document.querySelectorAll('[data-packagist-package]')].flatMap(packageNames);
 
     const refresh = async () => {
       try {

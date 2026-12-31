@@ -1,17 +1,30 @@
 ---
-import { PROJECTS } from '../data/projects';
+import { PROJECTS, type Project } from '../data/projects';
 
 interface Props {
-  projects?: typeof PROJECTS;
+  projects?: Project[];
 }
 
 const { projects = PROJECTS } = Astro.props;
 ---
 
+<div class="project-filter">
+  <label for="project-filter">Show</label>
+  <select id="project-filter" autocomplete="off">
+    <option value="all">All</option>
+    <option value="active" selected>Active</option>
+    <option value="abandoned">Abandoned</option>
+  </select>
+</div>
+
 <ul class="project-list">
   {
     projects.map((project) => (
-      <li class="project-item">
+      <li
+        class="project-item"
+        data-project-status={project.abandoned ? 'abandoned' : 'active'}
+        hidden={project.abandoned}
+      >
         <div class="project-heading">
           <span
             class="project-icon"
@@ -25,15 +38,16 @@ const { projects = PROJECTS } = Astro.props;
               {project.name}
             </a>
           </h2>
+          {project.abandoned && <span class="project-flag">Abandoned</span>}
         </div>
         <p class="project-summary">{project.summary}</p>
         <div class="project-meta">
           {
-            'packagist' in project && project.packagist && (
+            project.packagist && (
               <>
                 <span
                   class="project-downloads"
-                  data-packagist-package={project.packagist}
+                  data-packagist-package={project.packagist.join(' ')}
                   hidden
                 >
                   <span data-packagist-package-count>…</span> downloads
@@ -57,3 +71,17 @@ const { projects = PROJECTS } = Astro.props;
     ))
   }
 </ul>
+
+<script>
+  const filter = document.querySelector<HTMLSelectElement>('#project-filter');
+
+  const applyFilter = () => {
+    if (!filter) return;
+    document.querySelectorAll<HTMLElement>('[data-project-status]').forEach((item) => {
+      item.hidden = filter.value !== 'all' && item.dataset.projectStatus !== filter.value;
+    });
+  };
+
+  filter?.addEventListener('change', applyFilter);
+  applyFilter();
+</script>
